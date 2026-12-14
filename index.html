@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Большое Шоу — Не засмеяться</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --card: #1a1a24;
+      --card2: #22222f;
+      --accent: #ff2d55;
+      --accent2: #ff6b35;
+      --green: #30d158;
+      --text: #f5f5f7;
+      --muted: #8e8e93;
+      --border: #2c2c3a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.4;
+    }
+    .screen { display: none; min-height: 100vh; padding: 20px; }
+    .screen.active { display: flex; flex-direction: column; }
+    #home { justify-content: center; align-items: center; text-align: center; gap: 24px; }
+    .logo {
+      font-size: 42px; font-weight: 800; letter-spacing: -1px;
+      background: linear-gradient(135deg, #ff2d55, #ff6b35);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px;
+    }
+    .subtitle { color: var(--muted); font-size: 17px; margin-bottom: 28px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 14px 28px; border-radius: 14px; border: none; font-size: 16px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; color: white; text-decoration: none;
+      user-select: none; -webkit-tap-highlight-color: transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff2d55, #ff6b35);
+      box-shadow: 0 8px 24px rgba(255, 45, 85, 0.35);
+    }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-secondary { background: var(--card2); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #2a2a3a; }
+    .btn-success { background: var(--green); color: #000; }
+    .btn-laugh { background: #ff3b30; }
+    .btn-survive { background: #30d158; color: #000; }
+    .btn-attack { background: linear-gradient(135deg, #ff2d55, #ff6b35); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+    .btn-lg { padding: 18px 32px; font-size: 17px; border-radius: 16px; }
+    .home-actions { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; }
+    .input {
+      width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 16px; outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+    .hint { font-size: 13px; color: var(--muted); }
+    #setup { max-width: 520px; margin: 0 auto; width: 100%; gap: 20px; }
+    .setup-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .room-code {
+      background: var(--card); padding: 10px 18px; border-radius: 12px; font-family: monospace;
+      font-size: 18px; letter-spacing: 1px; border: 1px solid var(--border); font-weight: 700; word-break: break-all;
+    }
+    .player-card { background: var(--card); border-radius: 20px; padding: 24px; border: 1px solid var(--border); }
+    .player-card h2 { font-size: 20px; margin-bottom: 16px; }
+    .tiktok-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; margin: 14px 0; }
+    .tiktok-item {
+      display: flex; align-items: center; gap: 10px; background: var(--card2);
+      padding: 10px 12px; border-radius: 10px; font-size: 13px;
+    }
+    .tiktok-item .num { color: var(--muted); min-width: 22px; }
+    .tiktok-item .url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a0a0b0; }
+    .tiktok-item button { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 16px; padding: 0 4px; }
+    .add-area { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+    .add-area textarea {
+      width: 100%; min-height: 90px; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card2); color: var(--text); font-size: 13px; resize: vertical; font-family: inherit;
+    }
+    .setup-footer { display: flex; flex-direction: column; gap: 12px; align-items: center; margin-top: 8px; }
+    .status-line { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .status-line.ok { color: var(--green); }
+    .status-line.err { color: var(--accent); }
+    #game { max-width: 1100px; margin: 0 auto; width: 100%; gap: 16px; }
+    .game-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 12px; flex-wrap: wrap; }
+    .turn-indicator { font-size: 15px; color: var(--muted); }
+    .turn-indicator strong { color: var(--accent2); }
+    .game-layout { display: grid; grid-template-columns: 220px 1fr 220px; gap: 16px; flex: 1; }
+    @media (max-width: 900px) { .game-layout { grid-template-columns: 1fr; } }
+    .side-panel {
+      background: var(--card); border-radius: 20px; padding: 16px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .side-panel.active-turn { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
+    .side-panel.me { border-color: rgba(48, 209, 88, 0.4); }
+    .player-name { font-size: 17px; font-weight: 700; }
+    .lives { display: flex; gap: 6px; font-size: 22px; }
+    .life { opacity: 0.25; transition: 0.2s; }
+    .life.on { opacity: 1; filter: drop-shadow(0 0 6px rgba(255, 45, 85, 0.6)); }
+    .attacks-title { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .attack-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+    .attack-item {
+      padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card2); font-size: 12px; color: #a0a0b0;
+    }
+    .attack-item.used { opacity: 0.3; text-decoration: line-through; }
+    .remaining { font-size: 13px; color: var(--muted); }
+    .center-panel {
+      background: var(--card); border-radius: 20px; padding: 18px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 400px;
+    }
+    .video-area {
+      width: 100%; min-height: 360px; max-height: 520px; background: #000; border-radius: 16px;
+      overflow: auto; display: flex; align-items: center; justify-content: center; position: relative;
+    }
+    .video-placeholder { color: var(--muted); text-align: center; padding: 20px; font-size: 15px; }
+    .video-area .tiktok-embed { margin: 0 !important; max-width: 100% !important; }
+    .current-attack-info { font-size: 13px; color: var(--muted); text-align: center; word-break: break-all; }
+    .action-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: 100%; }
+    .status-msg { font-size: 15px; color: var(--muted); min-height: 22px; text-align: center; }
+    #end { justify-content: center; align-items: center; text-align: center; gap: 20px; }
+    .winner-title {
+      font-size: 40px; font-weight: 800;
+      background: linear-gradient(135deg, #30d158, #34c759);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .conn-badge {
+      font-size: 12px; padding: 4px 10px; border-radius: 20px; background: var(--card2); color: var(--muted);
+    }
+    .conn-badge.online { background: rgba(48, 209, 88, 0.15); color: var(--green); }
+  </style>
+</head>
+<body>
+  <div id="home" class="screen active">
+    <div class="logo">БОЛЬШОЕ ШОУ</div>
+    <div class="subtitle">Не засмеяться. Атакуй тиктоками.</div>
+    <div class="home-actions">
+      <button class="btn btn-primary btn-lg" onclick="createRoom()">Создать комнату</button>
+      <div style="display:flex; gap:8px;">
+        <input class="input" id="joinCode" placeholder="Код комнаты" />
+        <button class="btn btn-secondary" onclick="joinRoom()">Войти</button>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:24px; max-width:360px;">
+      Создай комнату → отправь код другу → он заходит со своего телефона.
+    </p>
+  </div>
+
+  <div id="setup" class="screen">
+    <div class="setup-header">
+      <div>
+        <div style="font-size:13px; color:var(--muted); margin-bottom:4px;">Код комнаты</div>
+        <div class="room-code" id="roomCodeDisplay">......</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="conn-badge" id="connBadge">подключение...</span>
+        <button class="btn btn-secondary" onclick="leaveRoom()">Выйти</button>
+      </div>
+    </div>
+
+    <div id="hostForm" class="player-card" style="display:none;">
+      <h2>Ты создал комнату</h2>
+      <input class="input" id="hostName" placeholder="Твой ник" />
+      <div class="add-area">
+        <div class="hint">Вставь свои лайкнутые тиктоки (каждая с новой строки). До 10.<br>Лучше полные: tiktok.com/@ник/video/123456789</div>
+        <textarea id="hostLinks" placeholder="https://www.tiktok.com/@user/video/1234567890"></textarea>
+        <button class="btn btn-secondary" onclick="addLinks()">Добавить ссылки</button>
+      </div>
+      <div class="tiktok-list" id="hostList"></div>
+      <div class="hint" id="hostCount">0 / 10</div>
+      <div class="setup-footer">
+        <button class="btn btn-success btn-lg" id="hostReadyBtn" onclick="setReady()">Готов — жду друга</button>
+        <div class="status-line" id="hostStatus">Отправь код другу</div>
+      </div>
+    </div>
+
+    <div id="guestForm" class="player-card" style="display:none;">
+      <h2>Ты в комнате</h2>
+      <input class="input" id="guestName" placeholder="Твой ник" />
+      <div class="add-area">
+        <div class="hint">Вставь свои лайкнутые тиктоки (каждая с новой строки). До 10.<br>Лучше полные: tiktok.com/@ник/video/123456789</div>
+        <textarea id="guestLinks" placeholder="https://www.tiktok.com/@user/video/1234567890"></textarea>
+        <button class="btn btn-secondary" onclick="addLinks()">Добавить ссылки</button>
+      </div>
+      <div class="tiktok-list" id="guestList"></div>
+      <div class="hint" id="guestCount">0 / 10</div>
+      <div class="setup-footer">
+        <button class="btn btn-success btn-lg" id="guestReadyBtn" onclick="setReady()">Готов</button>
+        <div class="status-line" id="guestStatus">Добавь тиктоки и нажми «Готов»</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="game" class="screen">
+    <div class="game-top">
+      <div class="turn-indicator">Сейчас ходит: <strong id="currentTurnName">—</strong></div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="conn-badge online" id="gameConnBadge">онлайн</span>
+        <button class="btn btn-secondary" onclick="leaveRoom()">Выйти</button>
+      </div>
+    </div>
+    <div class="game-layout">
+      <div class="side-panel" id="sideHost">
+        <div class="player-name" id="gameHostName">Хост</div>
+        <div class="lives" id="hostLives"></div>
+        <div class="attacks-title">Атаки</div>
+        <div class="remaining" id="hostRemaining"></div>
+        <div class="attack-list" id="hostAttacks"></div>
+      </div>
+      <div class="center-panel">
+        <div class="video-area" id="videoArea"><div class="video-placeholder">Нажми «Атакую»</div></div>
+        <div class="current-attack-info" id="attackInfo"></div>
+        <div class="status-msg" id="statusMsg"></div>
+        <div class="action-buttons">
+          <button class="btn btn-attack btn-lg" id="attackBtn" onclick="doAttack()">Атакую</button>
+          <button class="btn btn-laugh btn-lg" id="laughBtn" onclick="doLaugh()" style="display:none;">Я засмеялся</button>
+          <button class="btn btn-survive btn-lg" id="surviveBtn" onclick="doSurvive()" style="display:none;">Не засмеялся</button>
+        </div>
+      </div>
+      <div class="side-panel" id="sideGuest">
+        <div class="player-name" id="gameGuestName">Гость</div>
+        <div class="lives" id="guestLives"></div>
+        <div class="attacks-title">Атаки</div>
+        <div class="remaining" id="guestRemaining"></div>
+        <div class="attack-list" id="guestAttacks"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="end" class="screen">
+    <div id="endTitle" class="winner-title">Победа!</div>
+    <div id="endSubtitle" style="font-size:18px; color:var(--muted);"></div>
+    <button class="btn btn-primary btn-lg" onclick="leaveRoom()">В меню</button>
+  </div>
+
+<script>
+const state = {
+  role: null,
+  roomCode: '',
+  peer: null,
+  conn: null,
+  connected: false,
+  myLinks: [],
+  myName: '',
+  myReady: false,
+  game: {
+    host: { name: 'Хост', links: [], lives: 3, used: [], ready: false },
+    guest: { name: 'Гость', links: [], lives: 3, used: [], ready: false },
+    currentTurn: 'host',
+    phase: 'lobby',
+    lastAttack: null,
+    winner: null
+  }
+};
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function shortUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.hostname + u.pathname.slice(0, 26) + (u.pathname.length > 26 ? '…' : '');
+  } catch { return (url || '').slice(0, 34); }
+}
+
+function extractTikTokId(url) {
+  if (!url) return null;
+  let m = url.match(/\/video\/(\d+)/);
+  if (m) return m[1];
+  m = url.match(/[?&]video_id=(\d+)/);
+  return m ? m[1] : null;
+}
+
+function ensureTikTokScript() {
+  if (document.getElementById('tiktok-embed-script')) return;
+  const s = document.createElement('script');
+  s.id = 'tiktok-embed-script';
+  s.src = 'https://www.tiktok.com/embed.js';
+  s.async = true;
+  document.body.appendChild(s);
+}
+
+function setConnBadge(text, online) {
+  ['connBadge', 'gameConnBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('online', !!online);
+  });
+}
+
+function createRoom() {
+  state.role = 'host';
+  state.myLinks = [];
+  state.myReady = false;
+  state.myName = '';
+  state.game = {
+    host: { name: 'Хост', links: [], lives: 3, used: [], ready: false },
+    guest: { name: 'Гость', links: [], lives: 3, used: [], ready: false },
+    currentTurn: 'host', phase: 'lobby', lastAttack: null, winner: null
+  };
+
+  state.peer = new Peer({ debug: 1 });
+  state.peer.on('open', (id) => {
+    state.roomCode = id;
+    document.getElementById('roomCodeDisplay').textContent = id;
+    setConnBadge('ждём друга', false);
+    document.getElementById('hostForm').style.display = 'block';
+    document.getElementById('guestForm').style.display = 'none';
+    document.getElementById('hostName').value = '';
+    document.getElementById('hostLinks').value = '';
+    document.getElementById('hostReadyBtn').disabled = false;
+    document.getElementById('hostStatus').textContent = 'Отправь код другу';
+    document.getElementById('hostStatus').className = 'status-line';
+    renderMyList();
+    showScreen('setup');
+  });
+  state.peer.on('connection', (conn) => setupConnection(conn));
+  state.peer.on('error', (err) => {
+    console.error(err);
+    setConnBadge('ошибка связи', false);
+    alert('Ошибка: ' + (err.type || err));
+  });
+}
+
+function joinRoom() {
+  const code = document.getElementById('joinCode').value.trim();
+  if (!code || code.length < 5) {
+    alert('Введи код комнаты от друга');
+    return;
+  }
+  state.role = 'guest';
+  state.myLinks = [];
+  state.myReady = false;
+  state.myName = '';
+  state.roomCode = code;
+  state.game = {
+    host: { name: 'Хост', links: [], lives: 3, used: [], ready: false },
+    guest: { name: 'Гость', links: [], lives: 3, used: [], ready: false },
+    currentTurn: 'host', phase: 'lobby', lastAttack: null, winner: null
+  };
+
+  state.peer = new Peer({ debug: 1 });
+  state.peer.on('open', () => {
+    document.getElementById('roomCodeDisplay').textContent = code;
+    setConnBadge('подключаемся...', false);
+    document.getElementById('hostForm').style.display = 'none';
+    document.getElementById('guestForm').style.display = 'block';
+    document.getElementById('guestName').value = '';
+    document.getElementById('guestLinks').value = '';
+    document.getElementById('guestReadyBtn').disabled = false;
+    document.getElementById('guestStatus').textContent = 'Добавь тиктоки и нажми «Готов»';
+    document.getElementById('guestStatus').className = 'status-line';
+    renderMyList();
+    showScreen('setup');
+    const conn = state.peer.connect(code, { reliable: true });
+    setupConnection(conn);
+  });
+  state.peer.on('error', (err) => {
+    console.error(err);
+    setConnBadge('ошибка', false);
+    if (err.type === 'peer-unavailable') alert('Комната не найдена. Проверь код.');
+    else alert('Ошибка: ' + (err.type || err));
+  });
+}
+
+function setupConnection(conn) {
+  state.conn = conn;
+  conn.on('open', () => {
+    state.connected = true;
+    setConnBadge('онлайн', true);
+    if (state.role === 'guest') {
+      document.getElementById('guestStatus').textContent = 'Связь есть. Добавь тиктоки и нажми «Готов»';
+      document.getElementById('guestStatus').className = 'status-line ok';
+      send({ type: 'hello', role: 'guest' });
+    } else {
+      document.getElementById('hostStatus').textContent = 'Друг подключился! Ждём готовности';
+      document.getElementById('hostStatus').className = 'status-line ok';
+    }
+  });
+  conn.on('data', (data) => handleMessage(data));
+  conn.on('close', () => {
+    state.connected = false;
+    setConnBadge('друг отключился', false);
+  });
+  conn.on('error', () => setConnBadge('ошибка связи', false));
+}
+
+function send(msg) {
+  if (state.conn && state.conn.open) state.conn.send(msg);
+}
+
+function handleMessage(data) {
+  if (!data || !data.type) return;
+
+  if (data.type === 'hello' && state.role === 'host') {
+    setConnBadge('онлайн', true);
+    document.getElementById('hostStatus').textContent = 'Друг в комнате. Ждём готовности';
+    document.getElementById('hostStatus').className = 'status-line ok';
+  }
+
+  if (data.type === 'ready') {
+    if (state.role === 'host') {
+      state.game.guest.name = data.name || 'Гость';
+      state.game.guest.links = data.links || [];
+      state.game.guest.ready = true;
+      document.getElementById('hostStatus').textContent = 'Друг готов ✓';
+      document.getElementById('hostStatus').className = 'status-line ok';
+      tryStartGame();
+    } else {
+      state.game.host.name = data.name || 'Хост';
+      state.game.host.links = data.links || [];
+      state.game.host.ready = true;
+      document.getElementById('guestStatus').textContent = 'Хост готов ✓ Ждём старта...';
+      document.getElementById('guestStatus').className = 'status-line ok';
+    }
+  }
+
+  if (data.type === 'start' && state.role === 'guest') {
+    state.game = data.game;
+    enterGame();
+  }
+
+  if (data.type === 'sync' && state.role === 'guest') {
+    state.game = data.game;
+    renderGame();
+    if (state.game.phase === 'ended') showEnd();
+  }
+
+  if (data.type === 'action' && state.role === 'host') {
+    applyAction(data.action);
+  }
+}
+
+function addLinks() {
+  const isHost = state.role === 'host';
+  const textarea = document.getElementById(isHost ? 'hostLinks' : 'guestLinks');
+  const raw = textarea.value.trim();
+  if (!raw) return;
+  const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    if (state.myLinks.length >= 10) break;
+    if (line.includes('http') || line.includes('tiktok')) {
+      if (!state.myLinks.includes(line)) state.myLinks.push(line);
+    }
+  }
+  textarea.value = '';
+  renderMyList();
+}
+
+function removeLink(index) {
+  state.myLinks.splice(index, 1);
+  renderMyList();
+}
+
+function renderMyList() {
+  const isHost = state.role === 'host';
+  const list = document.getElementById(isHost ? 'hostList' : 'guestList');
+  const count = document.getElementById(isHost ? 'hostCount' : 'guestCount');
+  list.innerHTML = '';
+  state.myLinks.forEach((url, i) => {
+    const div = document.createElement('div');
+    div.className = 'tiktok-item';
+    div.innerHTML = '<span class="num">' + (i+1) + '.</span><span class="url" title="' + url + '">' + shortUrl(url) + '</span><button onclick="removeLink(' + i + ')">✕</button>';
+    list.appendChild(div);
+  });
+  count.textContent = state.myLinks.length + ' / 10';
+}
+
+function setReady() {
+  const isHost = state.role === 'host';
+  const nameEl = document.getElementById(isHost ? 'hostName' : 'guestName');
+  const name = (nameEl.value || '').trim() || (isHost ? 'Хост' : 'Гость');
+  if (state.myLinks.length === 0) {
+    alert('Добавь хотя бы один тикток');
+    return;
+  }
+  state.myName = name;
+  state.myReady = true;
+
+  if (isHost) {
+    state.game.host.name = name;
+    state.game.host.links = state.myLinks.slice();
+    state.game.host.ready = true;
+    document.getElementById('hostReadyBtn').disabled = true;
+    document.getElementById('hostStatus').textContent = 'Ты готов. Ждём друга...';
+    document.getElementById('hostStatus').className = 'status-line ok';
+    send({ type: 'ready', name: name, links: state.myLinks.slice() });
+    tryStartGame();
+  } else {
+    state.game.guest.name = name;
+    state.game.guest.links = state.myLinks.slice();
+    state.game.guest.ready = true;
+    document.getElementById('guestReadyBtn').disabled = true;
+    document.getElementById('guestStatus').textContent = 'Ты готов. Ждём хоста...';
+    document.getElementById('guestStatus').className = 'status-line ok';
+    send({ type: 'ready', name: name, links: state.myLinks.slice() });
+  }
+}
+
+function tryStartGame() {
+  if (state.role !== 'host') return;
+  if (!state.game.host.ready || !state.game.guest.ready) return;
+  if (!state.connected) return;
+
+  state.game.host.lives = 3;
+  state.game.guest.lives = 3;
+  state.game.host.used = [];
+  state.game.guest.used = [];
+  state.game.currentTurn = 'host';
+  state.game.phase = 'select';
+  state.game.lastAttack = null;
+  state.game.winner = null;
+
+  send({ type: 'start', game: state.game });
+  enterGame();
+}
+
+function enterGame() {
+  document.getElementById('gameHostName').textContent = state.game.host.name;
+  document.getElementById('gameGuestName').textContent = state.game.guest.name;
+  document.getElementById('sideHost').classList.toggle('me', state.role === 'host');
+  document.getElementById('sideGuest').classList.toggle('me', state.role === 'guest');
+  renderGame();
+  showScreen('game');
+}
+
+function getAvailable(role) {
+  const p = state.game[role];
+  const arr = [];
+  for (let i = 0; i < p.links.length; i++) {
+    if (!p.used.includes(i)) arr.push(i);
+  }
+  return arr;
+}
+
+function renderGame() {
+  const g = state.game;
+  ['host', 'guest'].forEach(role => {
+    const el = document.getElementById(role + 'Lives');
+    el.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const span = document.createElement('span');
+      span.className = 'life' + (i < g[role].lives ? ' on' : '');
+      span.textContent = '❤️';
+      el.appendChild(span);
+    }
+  });
+
+  document.getElementById('currentTurnName').textContent = g[g.currentTurn].name;
+  document.getElementById('sideHost').classList.toggle('active-turn', g.currentTurn === 'host');
+  document.getElementById('sideGuest').classList.toggle('active-turn', g.currentTurn === 'guest');
+
+  ['host', 'guest'].forEach(role => {
+    const list = document.getElementById(role + 'Attacks');
+    list.innerHTML = '';
+    const p = g[role];
+    const avail = getAvailable(role);
+    document.getElementById(role + 'Remaining').textContent = 'Осталось: ' + avail.length + ' из ' + p.links.length;
+    p.links.forEach((url, i) => {
+      const div = document.createElement('div');
+      div.className = 'attack-item' + (p.used.includes(i) ? ' used' : '');
+      div.textContent = (i + 1) + '. ' + shortUrl(url);
+      list.appendChild(div);
+    });
+  });
+
+  const attackBtn = document.getElementById('attackBtn');
+  const laughBtn = document.getElementById('laughBtn');
+  const surviveBtn = document.getElementById('surviveBtn');
+  const isMyTurn = state.role === g.currentTurn;
+  const defenderRole = g.currentTurn === 'host' ? 'guest' : 'host';
+  const iAmDefender = state.role === defenderRole;
+
+  if (g.phase === 'select') {
+    attackBtn.style.display = isMyTurn ? 'inline-flex' : 'none';
+    attackBtn.disabled = getAvailable(g.currentTurn).length === 0;
+    laughBtn.style.display = 'none';
+    surviveBtn.style.display = 'none';
+    document.getElementById('statusMsg').textContent = isMyTurn ? 'Твой ход — жми «Атакую»' : ('Ход ' + g[g.currentTurn].name + '. Жди...');
+    if (!g.lastAttack) {
+      document.getElementById('videoArea').innerHTML = '<div class="video-placeholder">Ожидание атаки...</div>';
+      document.getElementById('attackInfo').textContent = '';
+    }
+  } else if (g.phase === 'waitResult') {
+    attackBtn.style.display = 'none';
+    laughBtn.style.display = iAmDefender ? 'inline-flex' : 'none';
+    surviveBtn.style.display = iAmDefender ? 'inline-flex' : 'none';
+    document.getElementById('statusMsg').textContent = iAmDefender ? 'Смотри и не смейся' : ('Ждём реакцию ' + g[defenderRole].name + '...');
+    if (g.lastAttack) {
+      showAttackVideo(g.lastAttack.link, g[g.lastAttack.by].name);
+      document.getElementById('attackInfo').textContent = 'Атака: ' + shortUrl(g.lastAttack.link);
+    }
+  }
+}
+
+function showAttackVideo(link, attackerName) {
+  const area = document.getElementById('videoArea');
+  const videoId = extractTikTokId(link);
+  let embedHtml = '';
+  if (videoId) {
+    embedHtml = '<blockquote class="tiktok-embed" cite="' + link + '" data-video-id="' + videoId + '" style="max-width:100%; min-width:260px; margin:0 auto 10px;"><section><a target="_blank" href="' + link + '">TikTok</a></section></blockquote>';
+  }
+
+  area.innerHTML = '<div style="width:100%; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px;">' +
+    '<div style="font-size:13px; color:#aaa;">Атака от <b style="color:#fff">' + attackerName + '</b></div>' +
+    embedHtml +
+    '<button type="button" class="btn btn-primary btn-lg" id="openTikTokBtn" style="min-width:220px;">Открыть в TikTok</button>' +
+    '<div style="font-size:11px; color:var(--muted); text-align:center; max-width:280px;">Если видео заблокировано — нажми кнопку выше</div>' +
+    '</div>';
+
+  const btn = document.getElementById('openTikTokBtn');
+  if (btn) {
+    btn.onclick = function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const w = window.open(link, '_blank');
+      if (!w || w.closed || typeof w.closed === 'undefined') {
+        // popup blocked — copy link and notify
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(function() {
+            alert('Ссылка скопирована. Вставь в браузер или TikTok.');
+          }).catch(function() {
+            prompt('Скопируй ссылку:', link);
+          });
+        } else {
+          prompt('Скопируй ссылку:', link);
+        }
+      }
+    };
+  }
+
+  if (videoId) {
+    ensureTikTokScript();
+    setTimeout(function() {
+      if (window.tiktokEmbed && window.tiktokEmbed.lib) {
+        try { window.tiktokEmbed.lib.render(); } catch (e) {}
+      }
+    }, 600);
+  }
+}
+
+function doAttack() {
+  if (state.game.phase !== 'select') return;
+  if (state.role !== state.game.currentTurn) return;
+  if (state.role === 'host') applyAction('attack');
+  else send({ type: 'action', action: 'attack' });
+}
+
+function doLaugh() {
+  if (state.game.phase !== 'waitResult') return;
+  const defender = state.game.currentTurn === 'host' ? 'guest' : 'host';
+  if (state.role !== defender) return;
+  if (state.role === 'host') applyAction('laugh');
+  else send({ type: 'action', action: 'laugh' });
+}
+
+function doSurvive() {
+  if (state.game.phase !== 'waitResult') return;
+  const defender = state.game.currentTurn === 'host' ? 'guest' : 'host';
+  if (state.role !== defender) return;
+  if (state.role === 'host') applyAction('survive');
+  else send({ type: 'action', action: 'survive' });
+}
+
+function applyAction(action) {
+  if (state.role !== 'host') return;
+  const g = state.game;
+
+  if (action === 'attack' && g.phase === 'select') {
+    const attacker = g.currentTurn;
+    const available = getAvailable(attacker);
+    if (available.length === 0) return;
+    const idx = available[Math.floor(Math.random() * available.length)];
+    const link = g[attacker].links[idx];
+    g[attacker].used.push(idx);
+    g.lastAttack = { by: attacker, link: link, index: idx };
+    g.phase = 'waitResult';
+  }
+
+  if (action === 'laugh' && g.phase === 'waitResult') {
+    const defender = g.currentTurn === 'host' ? 'guest' : 'host';
+    g[defender].lives -= 1;
+    if (g[defender].lives <= 0) {
+      g.phase = 'ended';
+      g.winner = g.currentTurn;
+      syncAndRender();
+      showEnd();
+      return;
+    }
+    g.currentTurn = defender;
+    g.phase = 'select';
+    g.lastAttack = null;
+  }
+
+  if (action === 'survive' && g.phase === 'waitResult') {
+    const defender = g.currentTurn === 'host' ? 'guest' : 'host';
+    g.currentTurn = defender;
+    g.phase = 'select';
+    g.lastAttack = null;
+  }
+
+  syncAndRender();
+}
+
+function syncAndRender() {
+  send({ type: 'sync', game: state.game });
+  renderGame();
+}
+
+function showEnd() {
+  const g = state.game;
+  const winner = g[g.winner];
+  const loserRole = g.winner === 'host' ? 'guest' : 'host';
+  const loser = g[loserRole];
+  document.getElementById('endTitle').textContent = winner.name + ' победил!';
+  document.getElementById('endSubtitle').textContent = loser.name + ' потерял все 3 жизни';
+  showScreen('end');
+}
+
+function leaveRoom() {
+  try {
+    if (state.conn) state.conn.close();
+    if (state.peer) state.peer.destroy();
+  } catch (e) {}
+  state.role = null;
+  state.conn = null;
+  state.peer = null;
+  state.connected = false;
+  state.myLinks = [];
+  state.myReady = false;
+  showScreen('home');
+}
+</script>
+</body>
+</html>
